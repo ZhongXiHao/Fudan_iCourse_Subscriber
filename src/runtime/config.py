@@ -47,6 +47,8 @@ MODEL_PROVIDERS: list[dict] = [
         "models": [
             "deepseek-ai/DeepSeek-V4-Pro-0813",
             "deepseek-ai/DeepSeek-V4.1-Flash",
+            "ZhipuAI/GLM-5.2",
+            "Qwen/Qwen3.5-397B-A17B",
         ],
     },
     {
