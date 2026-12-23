@@ -30,15 +30,29 @@ USER_AGENT = (
 # 移动整个 {...} 配置块即可调整优先级。例如把 custom_2 移到最前面就会优先使用它。
 #
 # 除内置供应商外，最多可接入两个兼容 OpenAI Chat Completions 的端点，无需修改工作流。
-# 1. 找到下方的 custom_1 或 custom_2，在 default_base_url 中直接填写接口根地址，
+# 第一个目前用于智谱（zhipu），第二个（custom_2）空闲。
+# 1. 找到下方的 zhipu 或 custom_2，在 default_base_url 中直接填写接口根地址，
 #    例如 "https://api.example.com/v1"，不含 /chat/completions。
 # 2. 在 models 中填写实际模型 ID，例如 ["model-a", "model-b"]。
 #    name 可以改名，请保持唯一（同名会合并模型）。不要改动 api_key_env。
 # 3. 在仓库 Settings → Secrets and variables → Actions 中只需添加对应的 API Key。
-#    custom_1 使用 CUSTOM_PROVIDER_1_API_KEY，custom_2 使用 CUSTOM_PROVIDER_2_API_KEY。
+#    zhipu 使用 CUSTOM_PROVIDER_1_API_KEY，custom_2 使用 CUSTOM_PROVIDER_2_API_KEY。
 #    本地运行时设置同名环境变量。不要把 API Key 写进代码。
 # 缺少密钥、地址或模型时自动跳过。将 models 设为 [] 即可停用该供应商。
+# extra_body（可选）会附加到该供应商的每个请求中，用于它特有的参数。
 MODEL_PROVIDERS: list[dict] = [
+    {
+        # 直接调用智谱开放平台，密钥使用 CUSTOM_PROVIDER_1_API_KEY。
+        "name": "zhipu",
+        "api_key_env": "CUSTOM_PROVIDER_1_API_KEY",
+        "default_base_url": "https://open.bigmodel.cn/api/paas/v4/",
+        "models": [
+            "glm-5.2",
+            "glm-4.7-flash",
+        ],
+        # 这两个模型默认开启思考，写笔记时关闭以节省时间和 tokens。
+        "extra_body": {"thinking": {"type": "disabled"}},
+    },
     {
         "name": "modelscope",
         "api_key_env": "DASHSCOPE_API_KEY",
@@ -71,12 +85,6 @@ MODEL_PROVIDERS: list[dict] = [
         ],
     },
     {
-        "name": "custom_1",
-        "api_key_env": "CUSTOM_PROVIDER_1_API_KEY",
-        "default_base_url": "",
-        "models": [],
-    },
-    {
         "name": "custom_2",
         "api_key_env": "CUSTOM_PROVIDER_2_API_KEY",
         "default_base_url": "",
@@ -93,7 +101,7 @@ def resolve_model_providers() -> list[dict]:
     dict keys on name and would otherwise collide).
 
     Returns:
-        list of {name, api_key, base_url, models}.
+        list of {name, api_key, base_url, models, extra_body}.
     """
     resolved: list[dict] = []
     by_name: dict[str, dict] = {}
@@ -118,6 +126,7 @@ def resolve_model_providers() -> list[dict]:
             "api_key": api_key,
             "base_url": base_url,
             "models": models,
+            "extra_body": p.get("extra_body"),
         }
         resolved.append(entry)
         by_name[p["name"]] = entry

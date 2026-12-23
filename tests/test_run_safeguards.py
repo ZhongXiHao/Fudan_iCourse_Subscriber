@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import main
 from scripts import db_shard
+from src.ai.summarizer import Summarizer
 from src.api.webvpn import PasswordRejectedError, SecondFactorError
 from src.data.database import Database
 
@@ -93,6 +94,30 @@ class PasswordChangeTests(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT sub_id FROM lectures").fetchall(),
                              [("10",)])
             conn.close()
+
+
+class ModelFallbackTests(unittest.TestCase):
+    def test_zhipu_is_first_and_only_it_gets_the_thinking_option(self):
+        calls = []
+
+        def create(**kwargs):
+            calls.append((kwargs["model"], kwargs["extra_body"]))
+            if len(calls) < 3:
+                raise RuntimeError("unavailable")
+            response = MagicMock(usage=None)
+            response.choices[0].message.content = "notes"
+            return response
+
+        keys = {"CUSTOM_PROVIDER_1_API_KEY": "x", "DASHSCOPE_API_KEY": "y"}
+        with patch.dict(os.environ, keys), redirect_stdout(io.StringIO()), \
+                patch("src.ai.summarizer.OpenAI") as client:
+            client.return_value.chat.completions.create.side_effect = create
+            _, model = Summarizer().summarize("t", "content")
+
+        off = {"thinking": {"type": "disabled"}}
+        self.assertEqual(calls[:2], [("glm-5.2", off), ("glm-4.7-flash", off)])
+        self.assertIsNone(calls[2][1])
+        self.assertTrue(model.startswith("modelscope/"))
 
 
 if __name__ == "__main__":
