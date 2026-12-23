@@ -26,6 +26,10 @@ class SecondFactorError(RuntimeError):
     """Stop automatic password retries when a second factor needs attention."""
 
 
+class PasswordRejectedError(RuntimeError):
+    """The identity provider refused the student ID / password step."""
+
+
 def totp_code(secret: str, timestamp: float | None = None) -> str:
     """Generate a six-digit, 30-second HMAC-SHA1 TOTP (RFC 6238)."""
     normalized = "".join(secret.split()).upper().rstrip("=")
@@ -552,8 +556,9 @@ class WebVPNSession:
         data = resp.json()
 
         if str(data.get("code")) != "200":
-            raise RuntimeError(
-                f"Authentication failed (code={data.get('code')})"
+            raise PasswordRejectedError(
+                f"Authentication failed (code={data.get('code')}); "
+                "check STUID and UISPSW"
             )
 
         # loginToken is at top level, not nested under "data"

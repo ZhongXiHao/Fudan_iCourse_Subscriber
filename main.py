@@ -25,7 +25,15 @@ from src.runtime.reporter import Reporter
 from src.runtime.scheduler import Scheduler
 from src.ai.summarizer import Summarizer
 from src.ai.transcriber import Transcriber
-from src.api.webvpn import SecondFactorError, WebVPNSession
+from src.api.webvpn import (
+    PasswordRejectedError,
+    SecondFactorError,
+    WebVPNSession,
+)
+
+# The password step can fail once for transient reasons, but repeating a wrong
+# password risks locking the UIS account.
+MAX_PASSWORD_REJECTIONS = 2
 
 
 def login_with_retry(max_attempts: int = 10) -> WebVPNSession:
@@ -37,7 +45,10 @@ def login_with_retry(max_attempts: int = 10) -> WebVPNSession:
     WebVPN session itself needs a fresh login.  5 attempts handles the
     long tail of times when CAS rejects multiple fresh sessions in a
     row before letting one through.
+
+    A rejected password is retried only once (MAX_PASSWORD_REJECTIONS).
     """
+    password_rejections = 0
     for attempt in range(max_attempts):
         try:
             vpn = WebVPNSession()
@@ -50,6 +61,12 @@ def login_with_retry(max_attempts: int = 10) -> WebVPNSession:
             vpn.session.close()
             raise
         except Exception as e:
+            if isinstance(e, PasswordRejectedError):
+                password_rejections += 1
+                if password_rejections >= MAX_PASSWORD_REJECTIONS:
+                    print("  Password rejected; stopping to avoid locking "
+                          "the account.")
+                    raise
             if attempt < max_attempts - 1:
                 print(f"  Failed: {type(e).__name__}: {e}; retrying...")
                 time.sleep(5)
@@ -116,11 +133,21 @@ def _enumerate_lectures(client: ICourseClient, db: Database,
             lectures = deduped
 
             known_processed = db.get_processed_sub_ids(course_id)
+            abandoned = (
+                set() if config.RETRY_FAILED
+                else db.get_abandoned_sub_ids(course_id)
+            )
             new_lectures = [
                 lec for lec in lectures
                 if lec.get("has_playback")
                 and str(lec["sub_id"]) not in known_processed
+                and str(lec["sub_id"]) not in abandoned
             ]
+            if abandoned:
+                reporter.info(
+                    f"  Skipping {len(abandoned)} lecture(s) after repeated "
+                    "transcription failures; use Single Run to retry."
+                )
             unprocessed = db.get_unprocessed_lectures(course_id)
             new_ids = {str(lec["sub_id"]) for lec in new_lectures}
             retry_only = [

@@ -42,7 +42,7 @@
 | `GEMINI_API_KEY` | ⬜ | Gemini API Key | `AIza...` |
 | `SMTP_EMAIL` | ✅ | 用于发送邮件的 QQ 邮箱 | `123456@qq.com` |
 | `SMTP_PASSWORD` | ✅ | QQ 邮箱 SMTP **授权码**（不是登录密码） | `abcdefghijklmnop` |
-| `RECEIVER_EMAIL` | ✅ | 接收摘要邮件的邮箱 | `you@m.fudan.edu.com` |
+| `RECEIVER_EMAIL` | ✅ | 接收摘要邮件的邮箱 | `you@m.fudan.edu.cn` |
 
 > 至少配置一个 LLM API Key（DASHSCOPE、DEEPSEEK 或 GEMINI）。程序按配置顺序自动回退尝试。如果需要选择其他的LLM供应商，可以在`src\runtime\config.py`路径下自定义供应商。
 
@@ -82,11 +82,28 @@
 
 ### 第 6 步：运行
 
+首次使用前，先进入你 Fork 后仓库的 **Actions** 页面，点击确认按钮启用工作流，并确认左侧的 **iCourse Check** 已启用（Fork 的仓库默认不会自动运行）。
+
 - **自动运行**：默认每天 19:36（北京时间）自动执行
 - **手动触发**：进入仓库 → Actions → **iCourse Check** → Run workflow
 - **立即触发**：也可通过前端页面点击「触发订阅检查」按钮
 
 首次运行会处理所有已有录播，后续只处理新增课次。
+
+同一课次转录连续失败 3 次后，每日任务会跳过它。需要重试时，手动运行 **Single Run** 并填写课程 ID。
+
+### 修改 UIS 密码后
+
+数据库使用学号和 UIS 密码加密，修改密码后请按以下步骤迁移：
+
+1. 新增 Secret `UISPSW_OLD`，填写**旧密码**
+2. 将 `UISPSW` 更新为**新密码**
+3. 手动运行一次 **iCourse Check**，数据库会改用新密码加密
+4. 运行成功后删除 `UISPSW_OLD`，并在前端页面的设置中更新密码
+
+### 本地运行
+
+将 `.env.example` 复制为 `.env` 并填写，程序启动时会自动读取。已设置的系统环境变量优先于 `.env`。不要提交 `.env`。
 
 ### 更新你的程序
 

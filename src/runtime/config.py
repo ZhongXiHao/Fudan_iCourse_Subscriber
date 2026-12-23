@@ -1,4 +1,10 @@
 import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# Local runs read the repository's .env; variables already set take priority.
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 STUDENT_ID = os.environ.get("StuId", "")
 PASSWORD = os.environ.get("UISPsw", "")
@@ -177,6 +183,11 @@ VIDEO_DOWNLOAD_CONCURRENCY = int(
 USE_OFFICIAL_TRANSCRIPT = (
     os.environ.get("USE_OFFICIAL_TRANSCRIPT", "").strip().lower()
     in ("1", "true", "yes")
+)
+
+# 重试已多次转录失败、平时会被跳过的课次（手动 Single Run 时开启）。
+RETRY_FAILED = (
+    os.environ.get("RETRY_FAILED", "").strip().lower() in ("1", "true", "yes")
 )
 
 # 监控的课程 ID 列表

@@ -42,6 +42,7 @@ jobs:
         env:
           STUID: ${{ secrets.STUID }}
           UISPSW: ${{ secrets.UISPSW }}
+          UISPSW_OLD: ${{ secrets.UISPSW_OLD }}
         run: |
           git fetch origin data --depth=1
           mkdir -p data/sharded/shards
@@ -99,6 +100,7 @@ jobs:
         env:
           STUID: ${{ secrets.STUID }}
           UISPSW: ${{ secrets.UISPSW }}
+          UISPSW_OLD: ${{ secrets.UISPSW_OLD }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # Shard into a fresh directory — data/sharded still holds the

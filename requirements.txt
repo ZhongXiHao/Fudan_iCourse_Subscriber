@@ -10,3 +10,4 @@ pygments
 rapidocr-onnxruntime
 imagehash
 cairosvg
+python-dotenv
