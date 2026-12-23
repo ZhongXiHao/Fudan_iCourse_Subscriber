@@ -214,6 +214,23 @@ class Database:
             rows = self.conn.execute(query, params).fetchall()
         return [dict(row) for row in rows]
 
+    def get_abandoned_sub_ids(self, course_id: str,
+                              max_errors: int = 3) -> set[str]:
+        """Return sub_ids whose transcription failed *max_errors* times.
+
+        Only transcription counts: it re-downloads and re-transcribes the
+        whole recording.  Summary failures (an LLM outage, an expired key)
+        and missing videos are cheap to retry and may recover on their own.
+        """
+        with self._lock:
+            rows = self.conn.execute(
+                """SELECT sub_id FROM lectures
+                   WHERE course_id = ? AND processed_at IS NULL
+                     AND error_stage = 'transcribe' AND error_count >= ?""",
+                (course_id, max_errors),
+            ).fetchall()
+        return {row["sub_id"] for row in rows}
+
     def update_transcript(self, sub_id: str, transcript: str):
         with self._lock, self.conn:
             self.conn.execute(

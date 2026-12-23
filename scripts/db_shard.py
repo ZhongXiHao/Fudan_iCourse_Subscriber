@@ -5,7 +5,9 @@ Usage:
     python scripts/db_shard.py shard      <db_path>    <output_dir>
     python scripts/db_shard.py reassemble <input_dir>  <db_path>
 
-Reads the v2 password from STUID + UISPSW env vars. Both subcommands
+Reads the v2 password from STUID + UISPSW env vars. ``reassemble`` also tries
+the optional UISPSW_OLD, so a database written before a UIS password change
+can still be read; ``shard`` always encrypts with the current password. Both subcommands
 operate on the layout produced by `src.sharder`:
     <dir>/icourse-index.enc
     <dir>/shards/shard-NNNN.db.gz.enc
@@ -37,6 +39,31 @@ def _password() -> str:
     return derive_new_password(stuid, uispsw)
 
 
+def _load_index_any_password(index_path: str) -> tuple[dict, str]:
+    """Open the index with the current password, then with UISPSW_OLD."""
+    pw = _password()
+    try:
+        return load_index(index_path, pw), pw
+    except ValueError:
+        old = os.environ.get("UISPSW_OLD", "")
+        if old:
+            stuid = os.environ.get("STUID") or os.environ.get("StuId", "")
+            old_pw = derive_new_password(stuid, old)
+            try:
+                index = load_index(index_path, old_pw)
+            except ValueError:
+                pass
+            else:
+                print("Database opened with UISPSW_OLD.")
+                return index, old_pw
+    print(
+        "error: cannot decrypt the database. If you changed your UIS "
+        "password, add the previous one as the UISPSW_OLD secret.",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
+
 def _cmd_shard(db_path: str, output_dir: str):
     if not os.path.isfile(db_path):
         print(f"error: not a file: {db_path}", file=sys.stderr)
@@ -52,8 +79,7 @@ def _cmd_reassemble(input_dir: str, db_path: str):
     if not os.path.isfile(index_path):
         print(f"error: index not found at {index_path}", file=sys.stderr)
         sys.exit(1)
-    pw = _password()
-    index = load_index(index_path, pw)
+    index, pw = _load_index_any_password(index_path)
     shards_dir = os.path.join(input_dir, SHARDS_DIR)
     reassemble_database(index, shards_dir, db_path, pw)
     n = len(index["shards"])
